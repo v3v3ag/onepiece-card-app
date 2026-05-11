@@ -1,50 +1,74 @@
-import { FlatList, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useMemo, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import cardData from '@/data/cards.json';
 
-type Card = {
+const PLACEHOLDER_IMAGE = require('@/assets/images/icon.png');
+
+type CardEntry = {
   id: string;
-  name: string;
-  cost: number;
-  power: number;
-  color: string;
-  rarity: string;
+  uri: string;
 };
 
-const sampleCards: Card[] = [
-  { id: 'OP01-001', name: 'Monkey.D.Luffy', cost: 5, power: 6000, color: 'Red', rarity: 'SR' },
-  { id: 'OP01-016', name: 'Nami', cost: 1, power: 1000, color: 'Red', rarity: 'R' },
-  { id: 'OP01-025', name: 'Roronoa Zoro', cost: 3, power: 5000, color: 'Red', rarity: 'UC' },
-  { id: 'OP02-031', name: 'Trafalgar Law', cost: 4, power: 5000, color: 'Green', rarity: 'SR' },
-  { id: 'OP02-041', name: 'Eustass Captain Kid', cost: 8, power: 8000, color: 'Green', rarity: 'SEC' },
-  { id: 'OP03-057', name: 'Portgas.D.Ace', cost: 7, power: 7000, color: 'Red', rarity: 'SR' },
-  { id: 'OP03-077', name: 'Sabo', cost: 5, power: 6000, color: 'Black', rarity: 'R' },
-  { id: 'OP04-083', name: 'Kaido', cost: 10, power: 12000, color: 'Purple', rarity: 'SEC' },
-  { id: 'OP04-100', name: 'Yamato', cost: 5, power: 6000, color: 'Yellow', rarity: 'SR' },
-  { id: 'OP05-032', name: 'Boa Hancock', cost: 4, power: 5000, color: 'Blue', rarity: 'R' },
-];
+function cardImageUrl(cardId: string): string {
+  return `${cardData.imageBase}/${cardId}.png`;
+}
+
+function CardThumbnail({ uri }: { uri: string }) {
+  const [errored, setErrored] = useState(false);
+  return (
+    <Image
+      source={errored ? PLACEHOLDER_IMAGE : { uri }}
+      style={styles.cardImage}
+      contentFit="cover"
+      onError={() => setErrored(true)}
+    />
+  );
+}
 
 export default function HomeScreen() {
+  const [columnCount, setColumnCount] = useState(2);
+
+  const cards = useMemo<CardEntry[]>(
+    () => cardData.ids.map((id: string) => ({ id, uri: cardImageUrl(id) })),
+    [],
+  );
+
   return (
     <ThemedView style={styles.container}>
-      <ThemedText type="title">One Piece Cards</ThemedText>
-      <ThemedText style={styles.subtitle}>샘플 카드 목록</ThemedText>
+      <ThemedText type="title">원피스 카드</ThemedText>
+
+      <View style={styles.columnSelector}>
+        {[1, 2, 3, 4, 5].map((count) => (
+          <Pressable
+            key={count}
+            style={[styles.columnButton, columnCount === count && styles.columnButtonActive]}
+            onPress={() => setColumnCount(count)}>
+            <ThemedText style={styles.columnButtonText}>{count}열</ThemedText>
+          </Pressable>
+        ))}
+      </View>
 
       <FlatList
-        data={sampleCards}
+        key={`columns-${columnCount}`}
+        data={cards}
         keyExtractor={(item) => item.id}
-        numColumns={2}
+        numColumns={columnCount}
         contentContainerStyle={styles.listContent}
-        columnWrapperStyle={styles.row}
+        columnWrapperStyle={columnCount > 1 ? styles.row : undefined}
+        initialNumToRender={20}
+        maxToRenderPerBatch={20}
+        windowSize={7}
+        removeClippedSubviews
         renderItem={({ item }) => (
           <View style={styles.cardItem}>
-            <ThemedText type="defaultSemiBold">{item.name}</ThemedText>
-            <ThemedText style={styles.cardId}>{item.id}</ThemedText>
-            <ThemedText>Color: {item.color}</ThemedText>
-            <ThemedText>Cost: {item.cost}</ThemedText>
-            <ThemedText>Power: {item.power}</ThemedText>
-            <ThemedText>Rarity: {item.rarity}</ThemedText>
+            <CardThumbnail uri={item.uri} />
+            <ThemedText type="defaultSemiBold" numberOfLines={1}>
+              {item.id}
+            </ThemedText>
           </View>
         )}
       />
@@ -58,9 +82,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 56,
   },
-  subtitle: {
-    marginTop: 8,
-    marginBottom: 16,
+  columnSelector: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+    marginBottom: 12,
+  },
+  columnButton: {
+    borderWidth: 1,
+    borderColor: '#bbb',
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  columnButtonActive: {
+    borderColor: '#5b8cff',
+    backgroundColor: '#dce7ff',
+  },
+  columnButtonText: {
+    fontSize: 12,
   },
   listContent: {
     paddingBottom: 24,
@@ -73,12 +114,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#ddd',
     borderRadius: 12,
-    padding: 12,
+    padding: 8,
     marginBottom: 8,
-    minHeight: 140,
+    overflow: 'hidden',
   },
-  cardId: {
-    opacity: 0.7,
+  cardImage: {
+    width: '100%',
+    aspectRatio: 63 / 88,
+    borderRadius: 8,
     marginBottom: 8,
+    backgroundColor: '#eee',
   },
 });
